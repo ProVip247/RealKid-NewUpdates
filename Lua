@@ -1,0 +1,151 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local SEA2_ID = 4442272183
+local URL = "https://pastefy.app/Qzf0k4X0/raw"
+local FORCE_SEA2 = false -- Đổi thành true nếu muốn ép chạy Sea 2 ngay
+
+local function isInSea2()
+	if FORCE_SEA2 or game.PlaceId == SEA2_ID then
+		return true
+	end
+	local npcs = Workspace:FindFirstChild("NPCs")
+	if npcs and (npcs:FindFirstChild("Bartilo") or npcs:FindFirstChild("Manager")) then
+		return true
+	end
+	return false
+end
+
+local function getParentGui()
+	local ok, core = pcall(function() return game:GetService("CoreGui") end)
+	if ok and core then
+		return core
+	end
+	return Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local function destroyGuiByName(name)
+	local parentGui = getParentGui()
+	local old = parentGui:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+end
+
+local function showLoadingTopGui()
+	destroyGuiByName("Sea2LoadingTopGui")
+	local parentGui = getParentGui()
+
+	local loadGui = Instance.new("ScreenGui")
+	loadGui.Name = "Sea2LoadingTopGui"
+	loadGui.IgnoreGuiInset = true
+	loadGui.ResetOnSpawn = false
+	loadGui.DisplayOrder = 999999
+	loadGui.Parent = parentGui
+
+	local box = Instance.new("Frame")
+	box.Size = UDim2.new(0, 260, 0, 74)
+	box.Position = UDim2.new(0.5, -130, 0.15, 0)
+	box.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	box.BorderSizePixel = 0
+	box.Parent = loadGui
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 10)
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(0, 215, 255)
+	stroke.Thickness = 1.5
+	stroke.Parent = box
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 1, 0)
+	lbl.Position = UDim2.new(0, 8, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = "Loading Script..."
+	lbl.TextColor3 = Color3.fromRGB(0, 225, 255)
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 20
+	lbl.Parent = box
+
+	return loadGui
+end
+
+local function runPastefyFast()
+	local loadGui = showLoadingTopGui()
+	task.spawn(function()
+		local ok, err = pcall(function()
+			loadstring(game:HttpGet(URL))()
+		end)
+		if not ok then
+			warn("Lỗi chạy script:", err)
+		end
+		task.wait(0.8)
+		if loadGui and loadGui.Parent then
+			loadGui:Destroy()
+		end
+	end)
+end
+
+destroyGuiByName("TeleSea2Visual")
+destroyGuiByName("Sea2LoadingTopGui")
+
+local parentGui = getParentGui()
+local gui = Instance.new("ScreenGui")
+gui.Name = "TeleSea2Visual"
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 100
+gui.Parent = parentGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 300, 0, 130)
+frame.Position = UDim2.new(0.5, -150, 0.5, -65)
+frame.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+local function makeLabel(text, y, size, color, bold)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 0, size + 6)
+	lbl.Position = UDim2.new(0, 8, 0, y)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = text
+	lbl.TextColor3 = color
+	lbl.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+	lbl.TextSize = size
+	lbl.Parent = frame
+	return lbl
+end
+
+makeLabel("Wait Script Tele sea 2", 12, 18, Color3.new(1, 1, 1), true)
+makeLabel("Script only use in sea 2 !", 40, 14, Color3.fromRGB(255, 205, 70), false)
+local countLbl = makeLabel("1", 72, 26, Color3.fromRGB(0, 215, 255), true)
+
+task.spawn(function()
+	for i = 1, 3 do
+		countLbl.Text = tostring(i)
+		task.wait(0.35) -- Đếm nhanh để đỡ phải chờ lâu; muốn 1 giây/số thì đổi lại 1
+	end
+
+	countLbl.Text = "Teleporting..."
+	countLbl.TextColor3 = Color3.fromRGB(100, 255, 140)
+
+	-- Tắt bảng đầu ngay khi đếm xong
+	if gui and gui.Parent then
+		gui:Destroy()
+	end
+
+	if isInSea2() then
+		-- Ở Sea 2: bật bảng Loading riêng trên cùng và chạy script ngay
+		runPastefyFast()
+	else
+		-- Ở Sea 3: xếp lịch tự chạy script sau khi qua Sea 2 rồi mới tele
+		local qtp = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+		if qtp then
+			qtp('repeat task.wait() until game:IsLoaded() task.wait(2) loadstring(game:HttpGet("' .. URL .. '"))()')
+		end
+
+		ReplicatedStorage.Remotes.CommF_:InvokeServer("TravelDressrosa")
+	end
+end)
